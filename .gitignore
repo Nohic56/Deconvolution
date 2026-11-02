@@ -1,0 +1,30 @@
+# Build directories
+/bin/
+/build/
+/cmake-build-*/
+
+# CMake-generated files
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+/Makefile
+/Deconvolution_Config.h
+
+# Compiled files
+*.o
+*.obj
+*.exe
+*.a
+*.so
+*.dylib
+/Deconvolution
+
+# Editor and operating-system files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

@@ -1,3 +1,0 @@
-//mnt/c/Users/Nicolas/Documents/Developement/Deconvolution/bin/CMakeFiles/rebuild_cache.dir
-//mnt/c/Users/Nicolas/Documents/Developement/Deconvolution/bin/CMakeFiles/edit_cache.dir
-//mnt/c/Users/Nicolas/Documents/Developement/Deconvolution/bin/CMakeFiles/Deconvolution.dir
