@@ -1,30 +1,33 @@
-/* IdXML_TopDown calculation
-   Versions 0.1*/
-#include <fstream>
-#include <iostream>
-#include <string>
-#include <stdio.h>
-#include <stdlib.h>
-#include <math.h>
-#include <time.h>
-#include <vector>
-#include <limits.h>
-#include <float.h>
-#include <stdio.h>
-#include <string.h>
-#include <sys/time.h>
-#include <unistd.h>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <sys/ipc.h>
-#include <sys/shm.h>
-using namespace std;
-
-//Our objects
 #include "Deconvolution.h"
 
-int main(int argc,char ** argv)
+#include <exception>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+int main(int argc, char* argv[])
 {
-  int File = 72;
-  Deconvolution test_code(File);
+    if (argc < 3) {
+        std::cerr << "Usage: " << argv[0] << " <mz1> <mz2> [mz3 ...]\n";
+        return 1;
+    }
+
+    try {
+        std::vector<double> mz_values;
+        for (int i = 1; i < argc; ++i) {
+            const std::string argument(argv[i]);
+            std::size_t parsed = 0;
+            const double mz = std::stod(argument, &parsed);
+            if (parsed != argument.size()) {
+                throw std::invalid_argument("Invalid m/z value: " + argument);
+            }
+            mz_values.push_back(mz);
+        }
+
+        Deconvolution result(mz_values);
+    } catch (const std::exception& error) {
+        std::cerr << "Error: " << error.what() << '\n';
+        return 1;
+    }
 }
