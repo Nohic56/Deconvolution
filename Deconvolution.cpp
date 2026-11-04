@@ -34,7 +34,6 @@ Deconvolution::Deconvolution(const std::vector<double>& mz_values)
 	cout << "Charge State should be consecutive" << endl;
 	cout << "----------------------------------------" << endl;
 
-	struct Feature_Struct TEMP;
 	if (mz_values.size() < 2) {
 		throw std::invalid_argument("Provide at least two m/z values.");
 	}
@@ -74,7 +73,7 @@ Deconvolution::Deconvolution(const std::vector<double>& mz_values)
 				Feature_Target.push_back(TEMP);
 				data[Row] = TEMP.Mass;
 			}
-			double New_TARGET = Standart_Dev(data.data(), Nb_Row)
+			double New_TARGET = Standart_Dev(data.data(), Nb_Row);
 
 			///Debug
 			///*
