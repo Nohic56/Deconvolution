@@ -15,15 +15,16 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <typeinfo>
+#include <limits>
+#include <stdexcept>
 
 using namespace std;
 
 #include "Deconvolution.h"
-//~ cin << "hey there please type the mass list :"<<Feature_List;
 
 
 
-Deconvolution::Deconvolution(int File)
+Deconvolution::Deconvolution(const std::vector<double>& mz_values)
 {
 	double HION = 1.00794-0.0005485799;//1.00782503214; // Mass of Hydrogen
 	double NEU = 1.0086649; // Mass of Neutron
@@ -34,30 +35,30 @@ Deconvolution::Deconvolution(int File)
 	cout << "----------------------------------------" << endl;
 
 	struct Feature_Struct TEMP;
-	TEMP.Feature = 1091.7;//646.75655262;//646.7;1071.214;//150.0;//
-	TEMP.Mass = 0.0;
-	TEMP.Charge = 0;
-	Feature_List.push_back(TEMP);
-	TEMP.Feature = 1182.5;//616.00;//70;//999.867;//100.0;//
-	Feature_List.push_back(TEMP);
-	TEMP.Feature = 1290.0;//588.0;//937.438;//75.0;//;//
-	Feature_List.push_back(TEMP);
-	TEMP.Feature = 1418.8;//588.0;//937.438;//75.0;//;//
-	Feature_List.push_back(TEMP);
-	TEMP.Feature = 1576.3;//588.0;//937.438;//75.0;//;//
-	Feature_List.push_back(TEMP);
-	TEMP.Feature = 1773.3;//588.0;//937.438;//75.0;//;//
-	Feature_List.push_back(TEMP);	
-	//std::sort(Feature_List.Feature.rbegin(), Feature_List.Feature.rend());
+	if (mz_values.size() < 2) {
+		throw std::invalid_argument("Provide at least two m/z values.");
+	}
+
+	for (double mz : mz_values) {
+		if (!std::isfinite(mz) || mz <= 0.0) {
+			throw std::invalid_argument("Each m/z value must be finite and positive.");
+		}
+
+		Feature_Struct feature{};
+		feature.Feature = mz;
+		Feature_List.push_back(feature);
+	}
+
+	Feature_Struct TEMP{};
 	struct sort_Feature sF;
 	sort(Feature_List.begin(), Feature_List.end(), sF);  // Sort according to feature decroissant order
 	cout<<"Number of Feature given : " << Feature_List.size()<<endl;
 	
 	//classer les features si pas par ordre décroissant
 	double Feature_Mass_Sum = 0.0;
-	double TARGET = Feature_List[0].Feature;// set STD to big a number for the first round
+	double TARGET = std::numeric_limits<double>::infinity();// set STD to big a number for the first round
 	long unsigned int Nb_Row = Feature_List.size();
-	double data[Nb_Row];
+	std::vector<double> data(Nb_Row);
 	int MEMO_j = 1;
 	//int MEMO_i = 0;
 	for(int j =1;j<50;j++) //loop over charge
@@ -73,7 +74,7 @@ Deconvolution::Deconvolution(int File)
 				Feature_Target.push_back(TEMP);
 				data[Row] = TEMP.Mass;
 			}
-			double New_TARGET = Standart_Dev(data,Nb_Row);
+			double New_TARGET = Standart_Dev(data.data(), Nb_Row)
 
 			///Debug
 			///*

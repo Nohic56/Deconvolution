@@ -33,7 +33,7 @@ class Deconvolution
 public:
 	vector<Feature_Struct> Feature_List;
 	vector<Feature_Struct> Feature_Target;
-	Deconvolution(int);
+	explicit Deconvolution(const std::vector<double>& mz_values);
 	double Standart_Dev(double data[],int);
 	void Fine_Deconvolution(vector<Feature_Struct>&);
 private:
