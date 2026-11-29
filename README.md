@@ -1,89 +1,103 @@
 # Protein charge-state deconvolution
 
-An early C++ prototype for estimating protein charge states and neutral
-molecular mass from a series of electrospray ionization mass spectrometry
-(ESI-MS) peaks.
-
-The approach is adapted from the ESIprot method described by Winkler (2010).
-
-## Method
-
-The program sorts the supplied m/z values and evaluates candidate assignments
-of consecutive charge states. For each assignment, it calculates a neutral
-mass from each peak and measures the agreement between these estimates.
-
-The assignment giving the lowest standard deviation is selected. The program
-reports the assigned charge states, individual mass estimates, mean mass
-and standard deviation.
-
-## Current status
-
-This repository contains a research prototype with a hardcoded example.
-It is not a complete spectrum-processing pipeline.
-
-Current limitations:
-
-- Input m/z values are defined directly in `Deconvolution.cpp`.
-- There is no command-line interface or input-file parser.
-- The method assumes that the supplied peaks represent consecutive charge
-  states of the same molecular species.
-- Isotope correction is not implemented.
-- Automated tests and systematic validation are not yet included.
+A small C++ tool for assigning consecutive positive charge states and estimating
+protein neutral mass from selected electrospray ionization mass spectrometry
+(ESI-MS) peaks. The search follows the approach described by Winkler (2010).
 
 ## Build and run
 
-The current source contains Unix-specific headers. These instructions target
-Linux or Windows through WSL with GCC and CMake installed.
-
-### Using CMake
-
-From the repository root:
+With a C++11 compiler and CMake installed, run from the repository root:
 
 ```bash
-cmake -S . -B build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-./build/Deconvolution
+./build/Deconvolution 1091.7 1182.5 1290.0 1418.8 1576.3 1773.3
 ```
 
-### Using GCC directly
+Alternatively, compile directly with GCC:
 
 ```bash
-g++ -std=gnu++11 Main_Deconvolution.cpp Deconvolution.cpp -o Deconvolution
-./Deconvolution
+g++ -std=c++11 -O3 Main_Deconvolution.cpp Deconvolution.cpp -o Deconvolution
+./Deconvolution 1091.7 1182.5 1290.0 1418.8 1576.3 1773.3
 ```
 
-## Included example
+The commands above target Linux or Windows through WSL. The source uses the
+C++ standard library and has no third-party runtime dependencies.
 
-The example uses the following m/z values:
+## Example output
 
 ```text
-1091.7, 1182.5, 1290.0, 1418.8, 1576.3, 1773.3
+Neutral mass (Da): 14178.289
+Mass SD (Da): 0.568
+
+m/z     Charge  Neutral mass (Da)
+1773.300        8       14178.341
+1576.300        9       14177.633
+1418.800        10      14177.926
+1290.000        11      14178.919
+1182.500        12      14177.911
+1091.700        13      14179.004
 ```
 
-Running the current implementation assigns charge states from 8 to 13
-and returns approximately:
+Table columns are tab-separated. The reported SD is the sample standard
+deviation across the assigned peak mass estimates, in Da.
 
-```text
-Mean neutral mass: 14178.29 Da
-Standard deviation across mass estimates: 0.568 Da
+## Method
+
+1. Sort the supplied m/z values in descending order.
+2. Try each starting charge from 1 to 49. Assign consecutive charges to the
+   sorted peaks and calculate each neutral mass estimate using
+   `mass = charge * (mz - mass_offset)`.
+3. Select the assignment minimizing the sum of squared deviations from the
+   candidate mean. Every candidate has the same number of peaks, so this
+   selects the same minimum as the sample standard deviation.
+4. Return the winning assignment, mean neutral mass and sample SD.
+
+The starting-charge limit applies to the first peak. Charges assigned to later
+peaks may exceed 49. Exact score ties retain the lower starting charge.
+
+For reproducibility with the original prototype, `mass_offset` retains its
+original expression, `1.00794 - 0.0005485799`. This historical approximation
+should be reviewed before using the tool for high-accuracy mass estimation.
+
+## Input assumptions and interpretation
+
+Supply at least two finite, positive m/z values from one molecular species
+with consecutive charge states. Input order is arbitrary.
+
+Peak picking, isotope correction, missing charge states and overlapping
+species require additional processing. The current tool reports the best
+assignment within its model. The spread summarizes agreement across peak
+estimates and provides no calibrated confidence or uncertainty interval.
+The implementation remains a research prototype with example-based checks.
+
+## Reuse from C++
+
+`Deconvolution.h` declares `deconvolve()`, which accepts a vector of m/z values
+and returns a `DeconvolutionResult`. The result contains the mean mass,
+sample SD and a vector of `PeakAssignment` records in descending m/z order.
+The function validates its input and leaves the caller's vector intact.
+
+`Main_Deconvolution.cpp` handles command-line parsing, errors and printing.
+For repeated calculations, call `deconvolve()` directly within one process.
+Sorting costs O(n log n) and charge search costs O(49n), with O(n) working
+memory for n peaks. Throughput has not been benchmarked.
+
+## Smoke test
+
+With GCC, Bash and awk installed:
+
+```bash
+bash test.sh
 ```
 
-This example demonstrates the program's current behaviour; it does not
-constitute independent validation of its accuracy.
-
-## Source files
-
-- `Main_Deconvolution.cpp`: program entry point.
-- `Deconvolution.h`: class and data-structure declarations.
-- `Deconvolution.cpp`: charge-state search and mass calculations.
-- `CMakeLists.txt`: build configuration.
-- `Deconvolution_Config.h.in`: configuration-header template.
+The script checks the original six-peak example, a synthetic 6,000 Da example,
+charge assignments, and rejection of malformed, non-finite, non-positive
+and incomplete inputs. It compiles into a temporary directory.
 
 ## Reference
 
-Winkler, R. (2010).
-ESIprot: a universal tool for charge state determination and molecular
-weight calculation of proteins from electrospray ionization mass
-spectrometry data.
-*Rapid Communications in Mass Spectrometry*, 24, 285–294.
-https://doi.org/10.1002/rcm.4384
+Winkler, R. (2010). *ESIprot: a universal tool for charge state determination
+and molecular weight calculation of proteins from electrospray ionization
+mass spectrometry data*. Rapid Communications in Mass Spectrometry, 24,
+285–294. <https://doi.org/10.1002/rcm.4384>
