@@ -101,3 +101,55 @@ Winkler, R. (2010). *ESIprot: a universal tool for charge state determination
 and molecular weight calculation of proteins from electrospray ionization
 mass spectrometry data*. Rapid Communications in Mass Spectrometry, 24,
 285–294. <https://doi.org/10.1002/rcm.4384>
+
+## Relative isotope consistency check
+
+After deconvolution, `check_isotope_consistency(result, mass_tolerance_da)`
+compares the individual neutral mass estimates. Its default tolerance is
+**0.02 Da in neutral-mass space**, chosen as an adjustable example setting.
+Adapt it to the measurement precision of your input. It is not a tolerance
+in m/z or ppm.
+
+The check sorts the masses and finds the largest group whose full mass span
+fits within the tolerance. The group must contain more than half the peaks
+and at least two peaks. Equal-size competing groups, including overlapping
+windows, remain ambiguous. The reference is the mean of the selected group.
+Each input peak is then compared with that reference. Differences near
+integer multiples of **1.003355 Da**, up to **three ranks in either direction**,
+are labelled as possible relative isotope shifts.
+
+For example, run:
+
+```bash
+./build/Deconvolution 1201.0073914201 1001.0073914201 858.1502485629571 751.1328107951
+```
+
+The first three masses agree at 6000 Da. The fourth is approximately
+6001.003 Da and receives `Possible isotope shift: +1`. The original all-peak
+mean remains approximately 6000.251 Da. The check reports a separate reference
+mass of 6000 Da and preserves the original deconvolution output.
+
+Available annotations are `Consistent with reference`,
+`Possible isotope shift: +1` (or another signed rank), and
+`Unexplained mass difference`. If the reference is ambiguous, no per-peak
+isotope annotation is assigned.
+
+To change the tolerance from C++:
+
+```cpp
+const IsotopeConsistencyResult check = check_isotope_consistency(result, 0.05);
+```
+
+The command-line program sets its tolerance in the named constant
+`isotope_tolerance_da` in `Main_Deconvolution.cpp`. Accepted tolerances are
+finite, positive and smaller than half the assumed isotope spacing.
+
+This is a relative check conditional on the assigned charges. It cannot
+establish the absolute isotope index or confirm an elemental composition.
+It makes no automatic mass or charge corrections. The full-precision
+calculation precedes display rounding. Reference detection uses simple
+loops with O(n squared) worst-case work, intended for small peak lists.
+
+`test_isotope_consistency.cpp` exercises shifted peaks, unexplained offsets,
+ambiguous groups and tolerance validation. `bash test.sh` runs these checks
+along with the existing smoke tests and a command-line example.

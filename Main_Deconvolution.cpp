@@ -36,6 +36,35 @@ int main(int argc, char* argv[])
             std::cout << peak.mz << '\t' << peak.charge << '\t'
                       << peak.neutral_mass_da << '\n';
         }
+
+        constexpr double isotope_tolerance_da = 0.02;
+        const IsotopeConsistencyResult check =
+            check_isotope_consistency(result, isotope_tolerance_da);
+        std::cout << "\nIsotope consistency check (tolerance: "
+                  << isotope_tolerance_da << " Da)\n";
+        if (!check.has_reference) {
+            std::cout << "No unique majority reference group. Isotope shifts are ambiguous.\n";
+        } else {
+            std::cout << "Reference mass (Da): " << check.reference_mass_da
+                      << " (" << check.reference_peak_count << "/"
+                      << result.peaks.size() << " peaks)\n"
+                      << "m/z\tCharge\tDifference (Da)\tAnnotation\n";
+            for (std::size_t i = 0; i < result.peaks.size(); ++i) {
+                const IsotopeAnnotation& annotation = check.peaks[i];
+                std::cout << result.peaks[i].mz << '\t' << result.peaks[i].charge
+                          << '\t' << annotation.mass_difference_da << '\t';
+                if (!annotation.explained) {
+                    std::cout << "Unexplained mass difference";
+                } else if (annotation.isotope_shift == 0) {
+                    std::cout << "Consistent with reference";
+                } else {
+                    std::cout << "Possible isotope shift: "
+                              << (annotation.isotope_shift > 0 ? "+" : "")
+                              << annotation.isotope_shift;
+                }
+                std::cout << '\n';
+            }
+        }
     } catch (const std::exception& error) {
         std::cerr << "Error: " << error.what() << '\n';
         return 1;

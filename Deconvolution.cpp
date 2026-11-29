@@ -76,3 +76,75 @@ DeconvolutionResult deconvolve(const std::vector<double>& mz_values)
     }
     return result;
 }
+
+IsotopeConsistencyResult check_isotope_consistency(
+    const DeconvolutionResult& result, double mass_tolerance_da)
+{
+    // Approximate isotope spacing for this relative consistency check.
+    constexpr double isotope_spacing_da = 1.003355;
+    constexpr int max_isotope_shift = 3;
+    if (!std::isfinite(mass_tolerance_da) || mass_tolerance_da <= 0.0 ||
+        mass_tolerance_da >= isotope_spacing_da / 2.0) {
+        throw std::invalid_argument(
+            "Mass tolerance must be finite, positive and below half the isotope spacing.");
+    }
+
+    std::vector<double> masses;
+    masses.reserve(result.peaks.size());
+    for (const PeakAssignment& peak : result.peaks) {
+        if (!std::isfinite(peak.neutral_mass_da)) {
+            throw std::invalid_argument("Neutral masses must be finite.");
+        }
+        masses.push_back(peak.neutral_mass_da);
+    }
+    std::sort(masses.begin(), masses.end());
+
+    // A reference group must fit entirely inside one tolerance-wide window.
+    // Equal-size competing windows are treated conservatively as ambiguous.
+    std::size_t best_begin = 0;
+    std::size_t best_count = 0;
+    bool ambiguous = false;
+    for (std::size_t begin = 0; begin < masses.size(); ++begin) {
+        std::size_t end = begin;
+        while (end < masses.size() &&
+               masses[end] - masses[begin] <= mass_tolerance_da) {
+            ++end;
+        }
+        const std::size_t count = end - begin;
+        if (count > best_count) {
+            best_count = count;
+            best_begin = begin;
+            ambiguous = false;
+        } else if (count == best_count) {
+            ambiguous = true;
+        }
+    }
+
+    IsotopeConsistencyResult check{};
+    if (ambiguous || best_count < 2 || best_count <= masses.size() / 2) {
+        return check;
+    }
+
+    check.has_reference = true;
+    check.reference_peak_count = best_count;
+    double sum_offsets = 0.0;
+    for (std::size_t i = best_begin; i < best_begin + best_count; ++i) {
+        sum_offsets += masses[i] - masses[best_begin];
+    }
+    check.reference_mass_da = masses[best_begin] + sum_offsets / best_count;
+
+    check.peaks.reserve(result.peaks.size());
+    for (const PeakAssignment& peak : result.peaks) {
+        const double difference = peak.neutral_mass_da - check.reference_mass_da;
+        const double nearest_shift = std::round(difference / isotope_spacing_da);
+        IsotopeAnnotation annotation{difference, 0, false};
+        if (std::abs(nearest_shift) <= max_isotope_shift &&
+            std::abs(difference - nearest_shift * isotope_spacing_da) <=
+                mass_tolerance_da) {
+            annotation.isotope_shift = static_cast<int>(nearest_shift);
+            annotation.explained = true;
+        }
+        check.peaks.push_back(annotation);
+    }
+    return check;
+}

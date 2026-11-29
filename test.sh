@@ -36,6 +36,7 @@ fi
 # Verify every charge assignment in the original example.
 "$program" 1091.7 1182.5 1290.0 1418.8 1576.3 1773.3 | awk '
     /^m\/z/ { table = 1; next }
+    table && NF == 0 { exit }
     table {
         if ($2 != 8 + count) exit 1
         count++
@@ -56,3 +57,14 @@ if "$program" 1091.7 > /dev/null 2>&1; then
 fi
 
 echo "Smoke test passed."
+
+g++ -std=c++11 -O2 -Wall -Wextra -Wpedantic \
+    test_isotope_consistency.cpp Deconvolution.cpp -o "$work_dir/isotope-tests"
+"$work_dir/isotope-tests"
+
+# Three peaks at 6000 Da and one peak one isotope rank heavier.
+"$program" 1201.0073914201 1001.0073914201 858.1502485629571 751.1328107951 | awk '
+    /Possible isotope shift: \+1/ { found = 1 }
+    END { if (!found) exit 1 }
+'
+echo "Isotope CLI test passed."
